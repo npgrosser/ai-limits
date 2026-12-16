@@ -1,20 +1,34 @@
 # ai-limits
 
-`ai-limits` zeigt den Tarif, den verbrauchten und freien Anteil sowie die nächste Rücksetzung je Abo-Zeitfenster. `ai-limits --account` (kurz `-a`) zeigt zusätzlich E-Mail und Organisation des angemeldeten Kontos je CLI. `ai-limits --json` liefert die Werte für Skripte. Das Terminal zeigt die lokale Zeitzone, JSON verwendet UTC.
+`ai-limits` shows the plan, the used and remaining share, and the next reset for each subscription window of Claude Code, Codex and agy. `ai-limits --account` (short `-a`) also shows the email and organization of the signed-in account per CLI. `ai-limits --json` prints the values for scripts. The terminal shows local time, JSON uses UTC.
 
-Das Skript braucht Python ab 3.8 und sucht `claude`, `agy` und `codex` im `PATH`. Es fragt die installierten CLIs parallel ab. Die Anmeldung und die Verbindung zum Anbieter übernimmt die jeweilige CLI. Das Skript liest keine Anmeldedateien, sendet keine Modellprompts und ruft keine Anbieter-API direkt auf.
+```
+$ ai-limits
+Claude · Max 20x
+  7 days                 54.4% left   45.6% used  resets Dec 17 08:00 CET
+  7 days Fable           13.8% left   86.2% used  resets Dec 17 08:00 CET
 
-| CLI | Abfrage | Umfang |
+Agy
+  Gemini Models 7 days   92.5% left    7.5% used  resets Dec 22 11:17 CET
+  Gemini Models 5 hours    97% left      3% used  resets Dec 16 14:12 CET
+
+Codex · Plus
+  7 days                   79% left     21% used  resets Dec 22 00:45 CET
+```
+
+The script needs Python 3.8 or later and looks for `claude`, `agy` and `codex` on the `PATH`. It queries the installed CLIs in parallel. Each CLI handles sign-in and the connection to its provider. The script reads no credential files, sends no model prompts and calls no provider API directly.
+
+| CLI | Query | Coverage |
 |---|---|---|
-| Claude Code | `get_usage` über `claude --print` mit Stream-JSON, Tarifstufe und Konto über `claude auth status --json` | Fünf-Stunden- und Wochenfenster einschließlich modellspezifischer Wochenlimits wie Fable (`seven_day_fable`) |
-| Codex | `account/rateLimits/read` und für `--account` `account/read` über `codex app-server` | Primäre und sekundäre Zeitfenster je Kontingent |
-| agy | `agy usage --json`, für `--account` `agy login --status` | Wochen- und Fünf-Stunden-Fenster je Modellgruppe von agy, etwa „Gemini Models“. Die kleinen mitgelieferten Kontingente der Gruppe „Claude and GPT models“ erscheinen nur mit `--all`. Meldet agy, dass keine Übersicht verfügbar ist, entfällt der Eintrag. |
+| Claude Code | `get_usage` through `claude --print` with stream JSON; plan tier and account through `claude auth status --json` | Five-hour and weekly windows, including model-specific weekly limits such as Fable (`seven_day_fable`) |
+| Codex | `account/rateLimits/read`, and `account/read` for `--account`, through `codex app-server` | Primary and secondary windows per quota |
+| agy | `agy usage --json`; `agy login --status` for `--account` | Weekly and five-hour windows per agy model group, such as "Gemini Models". The small included quotas of the "Claude and GPT models" group appear only with `--all`. If agy reports that no quota summary is available, the entry is left out. |
 
-Der Tarif steht immer neben dem CLI-Namen, so weit die CLI ihn aufschlüsselt. Claude meldet die Stufe wie `max_20x` nur über `claude auth status`; schlägt das fehl, bleibt es bei `max`. agy meldet keinen Tarif und keine Organisation, Codex eine Organisation nur für Workspaces. Guthaben und verbrauchsabhängige Kosten werden nicht berechnet.
+The plan appears next to the CLI name as far as the CLI breaks it down. Claude reports the tier, such as `max_20x`, only through `claude auth status`; if that fails, it stays at `max`. agy reports no plan and no organization, Codex an organization only for workspaces. Credits and usage-based costs are not calculated.
 
 ## Installation
 
-`ai_limits.py` ist eine einzelne Datei und nutzt nur die Standardbibliothek von Python. Zum Installieren genügt es, sie als `ai-limits` in ein Verzeichnis im `PATH` zu laden, etwa `~/.local/bin`:
+`ai_limits.py` is a single file that uses only the Python standard library. To install it, download it as `ai-limits` into a directory on your `PATH`, such as `~/.local/bin`:
 
 ```sh
 mkdir -p "$HOME/.local/bin"
@@ -23,12 +37,18 @@ chmod +x "$HOME/.local/bin/ai-limits"
 ai-limits
 ```
 
-Aus einem Klon des Repositorys geht es auch mit `cp ai_limits.py "$HOME/.local/bin/ai-limits"`. Ein Link statt der Kopie übernimmt Änderungen im Repository sofort: `ln -s "$PWD/ai_limits.py" "$HOME/.local/bin/ai-limits"`.
+From a clone of the repository, `cp ai_limits.py "$HOME/.local/bin/ai-limits"` works too. A symlink instead of a copy picks up changes in the repository right away: `ln -s "$PWD/ai_limits.py" "$HOME/.local/bin/ai-limits"`.
 
-## JSON und Rückgabewert
+## JSON and exit code
 
-Jede verfügbare CLI hat einen eigenen Eintrag unter ihrem Befehlsnamen. `plan` enthält die originale Tarifkennung oder `null`. Jedes Element von `limits` enthält `name`, `window_minutes`, `used_percent`, `remaining_percent` und `resets_at` (ISO 8601). Ein unbekannter Zeitraum oder Reset ist `null`. Bei agy heißen die Limits `<Gruppe>.<Fenster>`, etwa `Gemini Models.weekly`. Mit `--account` enthält jeder Eintrag `account` mit `email` und `org`, jeweils auch `null`.
+Each available CLI has its own entry under its command name. `plan` holds the original plan identifier or `null`. Each item in `limits` holds `name`, `window_minutes`, `used_percent`, `remaining_percent` and `resets_at` (ISO 8601). An unknown window or reset is `null`. For agy, limits are named `<group>.<window>`, such as `Gemini Models.weekly`. With `--account`, each entry holds `account` with `email` and `org`, either of which can be `null`.
 
-Fehler betreffen nur die jeweilige CLI. Das Feld `error` enthält `timeout` (15 Sekunden), `query_failed`, `invalid_response` oder `unavailable`. Bei einem Fehler oder ganz ohne Ergebnis ist der Rückgabewert 1, sonst 0. Fehlende CLIs und agy ohne Kontingentübersicht werden übersprungen. Ohne Einträge ist die JSON-Ausgabe `{}`.
+Errors affect only the CLI concerned. The `error` field holds `timeout` (15 seconds), `query_failed`, `invalid_response` or `unavailable`. The exit code is 1 on any error or when there is no result at all, otherwise 0. Missing CLIs and agy without a quota summary are skipped. Without entries, the JSON output is `{}`.
 
-Die Offline-Tests laufen mit `python3 -m unittest`. Sie verwenden Ersatzprogramme in einem isolierten Suchpfad. Mit uv lässt sich die Mindestversion prüfen: `uv run --no-project --python 3.8 python -m unittest`.
+## Tests
+
+The offline tests run with `python3 -m unittest`. They use stand-in programs on an isolated search path. To check the minimum Python version with uv: `uv run --no-project --python 3.8 python -m unittest`.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

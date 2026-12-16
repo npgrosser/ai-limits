@@ -156,8 +156,8 @@ class TestLimits(unittest.TestCase):
         result = self._run(claude=CLAUDE_USAGE)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(result.stdout.startswith("Claude · Max\n"), result.stdout)
-        self.assertRegex(result.stdout, r"7 Tage Fable\s+18,6 % frei\s+81,4 % genutzt")
-        self.assertEqual(result.stdout.count("% frei"), 3)
+        self.assertRegex(result.stdout, r"7 days Fable\s+18\.6% left\s+81\.4% used")
+        self.assertEqual(result.stdout.count("% left"), 3)
 
     def test_agy_groups_become_aligned_rows_without_third_party_quotas(self):
         result = self._run(claude=CLAUDE, agy=AGY)
@@ -165,37 +165,37 @@ class TestLimits(unittest.TestCase):
         self.assertTrue(
             result.stdout.endswith(
                 "\nAgy\n"
-                "  Gemini Models 7 Tage  93,2 % frei    6,8 % genutzt"
-                "  Reset 03.01. 10:00 UTC\n"
-                "  Gemini Models 5 Std.   100 % frei      0 % genutzt\n"
+                "  Gemini Models 7 days   93.2% left    6.8% used"
+                "  resets Jan 03 10:00 UTC\n"
+                "  Gemini Models 5 hours   100% left      0% used\n"
             ),
             result.stdout,
         )
-        self.assertIn("  7 Tage Fable          18,6 % frei", result.stdout)
+        self.assertIn("  7 days Fable           18.6% left", result.stdout)
         self.assertNotIn("\t", result.stdout)
 
     def test_all_adds_agy_third_party_quotas(self):
         result = self._run("--all", claude=CLAUDE, agy=AGY)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn(
-            "  Gemini Models 5 Std.           100 % frei      0 % genutzt\n"
-            "  Claude and GPT models 7 Tage   100 % frei      0 % genutzt\n",
+            "  Gemini Models 5 hours          100% left      0% used\n"
+            "  Claude and GPT models 7 days   100% left      0% used\n",
             result.stdout,
         )
-        self.assertIn("  7 Tage Fable                  18,6 % frei", result.stdout)
+        self.assertIn("  7 days Fable                  18.6% left", result.stdout)
 
     def test_account_shows_email_and_org_only_on_request(self):
         result = self._run("--account", claude=CLAUDE, agy=AGY, codex=CODEX)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertRegex(
             result.stdout,
-            r"Claude · Max 20x\n  Konto\s+a@example\.org\n  Organisation\s+Example Org\n",
+            r"Claude · Max 20x\n  Account\s+a@example\.org\n  Organization\s+Example Org\n",
         )
-        self.assertRegex(result.stdout, r"Agy\n  Konto\s+g@example\.org\n  Gemini")
+        self.assertRegex(result.stdout, r"Agy\n  Account\s+g@example\.org\n  Gemini")
         self.assertRegex(
             result.stdout,
-            r"Codex · Plus\n  Konto\s+c@example\.org\n"
-            r"  Organisation\s+Example Workspace\n",
+            r"Codex · Plus\n  Account\s+c@example\.org\n"
+            r"  Organization\s+Example Workspace\n",
         )
         data = json.loads(self._run("--json", "-a", codex=CODEX).stdout)
         self.assertEqual(
@@ -209,10 +209,10 @@ class TestLimits(unittest.TestCase):
         result = self._run(codex=CODEX)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Codex · Plus", result.stdout)
-        self.assertEqual(result.stdout.count("% frei"), 2)
-        self.assertRegex(result.stdout, r"5 Std\.\s+100 % frei")
-        self.assertRegex(result.stdout, r"7 Tage\s+0 % frei\s+100 % genutzt")
-        self.assertIn("01.01. 00:01 UTC", result.stdout)
+        self.assertEqual(result.stdout.count("% left"), 2)
+        self.assertRegex(result.stdout, r"5 hours\s+100% left")
+        self.assertRegex(result.stdout, r"7 days\s+0% left\s+100% used")
+        self.assertIn("Jan 01 00:01 UTC", result.stdout)
 
     def test_error_preserves_other_results_and_keeps_stderr_private(self):
         result = self._run(

@@ -33,10 +33,10 @@ AGY_WINDOWS = {"5h": 300, "weekly": 10080}
 UTC = timezone.utc
 TIMEOUT = 15
 ERRORS = {
-    "timeout": "Zeitlimit erreicht",
-    "invalid_response": "Unerwartete CLI-Antwort",
-    "query_failed": "Abfrage fehlgeschlagen – CLI-Version und Anmeldung prüfen",
-    "unavailable": "Keine Abo-Limits verfügbar",
+    "timeout": "Timed out",
+    "invalid_response": "Unexpected CLI response",
+    "query_failed": "Query failed – check the CLI version and login",
+    "unavailable": "No subscription limits available",
 }
 
 
@@ -298,10 +298,10 @@ def _duration(minutes: int | None) -> str:
     if not minutes:
         return ""
     if minutes % 1440 == 0:
-        return "1 Tag" if minutes == 1440 else f"{minutes // 1440} Tage"
+        return "1 day" if minutes == 1440 else f"{minutes // 1440} days"
     if minutes % 60 == 0:
-        return f"{minutes // 60} Std."
-    return f"{minutes} Min."
+        return "1 hour" if minutes == 60 else f"{minutes // 60} hours"
+    return f"{minutes} min"
 
 
 def _label(limit: dict) -> str:
@@ -317,12 +317,12 @@ def _label(limit: dict) -> str:
 
 
 def _row(label: str, limit: dict, width: int) -> str:
-    free = f"{limit['remaining_percent']:g}".replace(".", ",")
-    used = f"{limit['used_percent']:g}".replace(".", ",")
-    line = f"  {label:<{width}} {free:>5} % frei  {used:>5} % genutzt"
+    left = f"{limit['remaining_percent']:g}"
+    used = f"{limit['used_percent']:g}"
+    line = f"  {label:<{width}} {left:>5}% left  {used:>5}% used"
     if limit["resets_at"]:
         reset = datetime.fromisoformat(limit["resets_at"]).astimezone()
-        line += f"  Reset {reset:%d.%m. %H:%M %Z}"
+        line += f"  resets {reset:%b %d %H:%M %Z}"
     return line
 
 
@@ -334,7 +334,7 @@ def _plan(plan: str) -> str:
 
 def _display(reports: dict[str, dict]):
     if not reports:
-        print("Keine CLI mit Abo-Kontingent verfügbar.")
+        print("No CLI with subscription limits found.")
     rows = {
         name: [(_label(limit), limit) for limit in report.get("limits", [])]
         for name, report in reports.items()
@@ -349,9 +349,9 @@ def _display(reports: dict[str, dict]):
             + (f" · {_plan(plan)}" if plan else "")
         )
         if account := report.get("account"):
-            print(f"  {'Konto':<{width}} {account['email'] or 'unbekannt'}")
+            print(f"  {'Account':<{width}} {account['email'] or 'unknown'}")
             if account["org"]:
-                print(f"  {'Organisation':<{width}} {account['org']}")
+                print(f"  {'Organization':<{width}} {account['org']}")
         if "error" in report:
             print("  " + ERRORS[report["error"]])
         for label, limit in rows[name]:
@@ -361,21 +361,21 @@ def _display(reports: dict[str, dict]):
 def main() -> int:
     """Print the report and signal missing or incomplete results to the shell."""
     parser = argparse.ArgumentParser(
-        prog="ai-limits", description="Zeigt die Abo-Limits von Claude, agy und Codex."
+        prog="ai-limits", description="Show the subscription limits of Claude, agy and Codex."
     )
     parser.add_argument(
-        "--json", action="store_true", help="Strukturierte Ausgabe als JSON"
+        "--json", action="store_true", help="Print structured JSON"
     )
     parser.add_argument(
         "-a",
         "--account",
         action="store_true",
-        help="Angemeldetes Konto (E-Mail, Organisation) je CLI anzeigen",
+        help="Show the signed-in account (email, organization) per CLI",
     )
     parser.add_argument(
         "--all",
         action="store_true",
-        help="Auch die kleinen Claude- und GPT-Kontingente von agy anzeigen",
+        help="Also show the small Claude and GPT quotas included in agy",
     )
     args = parser.parse_args()
     reports = asyncio.run(collect(args))
